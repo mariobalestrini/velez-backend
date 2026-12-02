@@ -33,7 +33,7 @@ let inflightFixtureRequest = null;
 let tentativeIdsCache = new Set();
 let tentativeIdsCacheTime = 0;
 
-// Cachés por partido (24 hs para partidos terminados, 20 seg en vivo)
+// Cachés por partido (24 hs historial, 5 min post-partido reciente, 20 seg en vivo)
 const statsCacheByFixture = new Map();
 const eventsCacheByFixture = new Map();
 const lineupsCacheByFixture = new Map();
@@ -463,11 +463,11 @@ function parseMatchLineupsForView(lineupsResp = [], homeId, awayId) {
   };
 }
 
-// Consultas cacheadas por partido (24 hs para historial, 20 seg en vivo)
-async function getFixtureStatisticsCached(fixtureId, isLive = false) {
+// Consultas cacheadas por partido (24 hs historial, 5 min post-partido reciente, 20 seg en vivo)
+async function getFixtureStatisticsCached(fixtureId, isLive = false, isRecent = false) {
   const key = String(fixtureId);
   const cached = statsCacheByFixture.get(key);
-  const maxAge = isLive ? 20 * 1000 : 24 * 60 * 60 * 1000;
+  const maxAge = isLive ? 20 * 1000 : (isRecent ? 5 * 60 * 1000 : 24 * 60 * 60 * 1000);
   if (cached && (Date.now() - cached.ts < maxAge)) {
     return cached.data;
   }
@@ -476,10 +476,10 @@ async function getFixtureStatisticsCached(fixtureId, isLive = false) {
   return data;
 }
 
-async function getFixtureEventsCached(fixtureId, isLive = false) {
+async function getFixtureEventsCached(fixtureId, isLive = false, isRecent = false) {
   const key = String(fixtureId);
   const cached = eventsCacheByFixture.get(key);
-  const maxAge = isLive ? 20 * 1000 : 24 * 60 * 60 * 1000;
+  const maxAge = isLive ? 20 * 1000 : (isRecent ? 5 * 60 * 1000 : 24 * 60 * 60 * 1000);
   if (cached && (Date.now() - cached.ts < maxAge)) {
     return cached.data;
   }
@@ -499,10 +499,10 @@ async function getFixtureLineupsCached(fixtureId) {
   return data;
 }
 
-async function getFixturePlayersStatsCached(fixtureId, isLive = false) {
+async function getFixturePlayersStatsCached(fixtureId, isLive = false, isRecent = false) {
   const key = String(fixtureId);
   const cached = playersStatsCacheByFixture.get(key);
-  const maxAge = isLive ? 20 * 1000 : 24 * 60 * 60 * 1000;
+  const maxAge = isLive ? 20 * 1000 : (isRecent ? 5 * 60 * 1000 : 24 * 60 * 60 * 1000);
   if (cached && (Date.now() - cached.ts < maxAge)) {
     return cached.data;
   }
@@ -1286,10 +1286,11 @@ async function computeVelezPayload(nowMs = Date.now()) {
     let possessionObj = null;
 
     if (isLive || isFinishedTarget) {
+      const isRecentPostMatch = !isLive && isFinishedTarget && hoursSinceLastMatch >= 0 && hoursSinceLastMatch <= 4;
       try {
         const [evList, statsList, lineupsResp] = await Promise.all([
-          getFixtureEventsCached(targetEv.fixture.id, isLive),
-          getFixtureStatisticsCached(targetEv.fixture.id, isLive),
+          getFixtureEventsCached(targetEv.fixture.id, isLive, isRecentPostMatch),
+          getFixtureStatisticsCached(targetEv.fixture.id, isLive, isRecentPostMatch),
           getFixtureLineupsCached(targetEv.fixture.id).catch(() => [])
         ]);
 
@@ -1443,12 +1444,13 @@ async function computeVelezPayload(nowMs = Date.now()) {
       const homeNameStr = formatVelezName(ev.teams?.home?.name || 'Local');
       const awayNameStr = formatVelezName(ev.teams?.away?.name || 'Visitante');
       const isVelezHome = homeId === VELEZ_ID;
+      const isRecentEv = (nowMs - new Date(ev.fixture?.date || 0).getTime()) <= 4 * 60 * 60 * 1000;
 
       const [lResp, pResp, evList, statsList] = await Promise.all([
         getFixtureLineupsCached(ev.fixture.id),
-        getFixturePlayersStatsCached(ev.fixture.id, false).catch(() => []),
-        getFixtureEventsCached(ev.fixture.id, false).catch(() => []),
-        getFixtureStatisticsCached(ev.fixture.id, false).catch(() => [])
+        getFixturePlayersStatsCached(ev.fixture.id, false, isRecentEv).catch(() => []),
+        getFixtureEventsCached(ev.fixture.id, false, isRecentEv).catch(() => []),
+        getFixtureStatisticsCached(ev.fixture.id, false, isRecentEv).catch(() => [])
       ]);
 
       const velezLineup = (lResp || []).find(item => Number(item.team?.id) === VELEZ_ID);
@@ -1579,10 +1581,11 @@ async function computeVelezTournamentFixture() {
       let possession = null;
 
       if ((status === 'FINISHED' || status === 'LIVE') && ev.fixture?.id) {
+        const isRecentEv = status === 'FINISHED' && (Date.now() - d.getTime()) <= 4 * 60 * 60 * 1000;
         try {
           const [evList, statsList, lineupsResp] = await Promise.all([
-            getFixtureEventsCached(ev.fixture.id, status === 'LIVE'),
-            getFixtureStatisticsCached(ev.fixture.id, status === 'LIVE'),
+            getFixtureEventsCached(ev.fixture.id, status === 'LIVE', isRecentEv),
+            getFixtureStatisticsCached(ev.fixture.id, status === 'LIVE', isRecentEv),
             getFixtureLineupsCached(ev.fixture.id).catch(() => [])
           ]);
 
