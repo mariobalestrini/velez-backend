@@ -511,7 +511,7 @@ async function getFixturePlayersStatsCached(fixtureId, isLive = false, isRecent 
   return data;
 }
 
-// Estadísticas individuales de Vélez por partido (puntaje + cálculo real de % de pases)
+// Estadísticas individuales de Vélez por partido (puntaje + cálculo real de % de pases y rubros extra)
 function parseVelezPlayersStats(playersResp = []) {
   const velezBlock = (playersResp || []).find(b => Number(b.team?.id) === VELEZ_ID);
   if (!velezBlock || !Array.isArray(velezBlock.players)) return [];
@@ -558,7 +558,12 @@ function parseVelezPlayersStats(playersResp = []) {
       foulsDrawn: Number(st.fouls?.drawn ?? 0) || 0,
       foulsCommitted: Number(st.fouls?.committed ?? 0) || 0,
       yellowCards: Number(st.cards?.yellow ?? 0) || 0,
-      redCards: Number(st.cards?.red ?? 0) || 0
+      redCards: Number(st.cards?.red ?? 0) || 0,
+      duelsTotal: Number(st.duels?.total ?? 0) || 0,
+      duelsWon: Number(st.duels?.won ?? 0) || 0,
+      tacklesTotal: Number(st.tackles?.total ?? 0) || 0,
+      dribblesSuccess: Number(st.dribbles?.success ?? 0) || 0,
+      saves: Number(st.goals?.saves ?? 0) || 0
     };
   });
 }
