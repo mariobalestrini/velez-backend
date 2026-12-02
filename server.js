@@ -42,6 +42,24 @@ const playersStatsCacheByFixture = new Map();
 /* ============================================================================
  * 2. FUNCIONES AUXILIARES (FECHAS, TEXTOS, TRADUCCIONES Y POSICIONES)
  * ============================================================================ */
+const PLAYER_NAME_FIXES = [
+  { match: /\bsilveor\b/i, replace: 'Silvero' },
+  { match: /\bcordero\b/i, fullReplace: 'T. Nosei' }
+];
+
+function fixPlayerName(rawName = '') {
+  let clean = String(rawName || '').trim();
+  if (!clean) return 'Jugador';
+
+  for (const rule of PLAYER_NAME_FIXES) {
+    if (rule.match.test(clean)) {
+      if (rule.fullReplace) return rule.fullReplace;
+      clean = clean.replace(rule.match, rule.replace);
+    }
+  }
+  return clean;
+}
+
 function getCurrentSeasonYear(nowMs = Date.now()) {
   if (process.env.SEASON) {
     const envSeason = Number(process.env.SEASON);
@@ -419,7 +437,7 @@ function parseMatchLineupsForView(lineupsResp = [], homeId, awayId) {
         const pl = entry.player || {};
         return {
           id: Number(pl.id || 0),
-          name: pl.name || 'Jugador',
+          name: fixPlayerName(pl.name || 'Jugador'),
           number: Number(pl.number || 0) || '-',
           pos: pl.pos || ''
         };
@@ -428,7 +446,7 @@ function parseMatchLineupsForView(lineupsResp = [], homeId, awayId) {
         const pl = entry.player || {};
         return {
           id: Number(pl.id || 0),
-          name: pl.name || 'Jugador',
+          name: fixPlayerName(pl.name || 'Jugador'),
           number: Number(pl.number || 0) || '-',
           pos: pl.pos || ''
         };
@@ -530,7 +548,7 @@ function parseVelezPlayersStats(playersResp = []) {
 
     return {
       id: Number(pl.id || 0),
-      name: pl.name || 'Jugador',
+      name: fixPlayerName(pl.name || 'Jugador'),
       rating,
       passesTotal: totalPasses,
       passAccuracy,
@@ -566,8 +584,8 @@ function parseEventsIntoScorersAndCards(eventsList = [], homeTeamId, awayTeamId,
     const minuteExtra = ev.time?.extra ? `+${ev.time.extra}` : '';
     const clock = ev.time?.elapsed !== undefined && ev.time?.elapsed !== null ? `${minuteElapsed}${minuteExtra}'` : '';
     const sortKey = minuteElapsed * 100 + minuteExtraNum + idx * 0.001;
-    const playerName = ev.player?.name || 'Jugador';
-    const assistName = ev.assist?.name || '';
+    const playerName = fixPlayerName(ev.player?.name || 'Jugador');
+    const assistName = ev.assist?.name ? fixPlayerName(ev.assist.name) : '';
     const typeLower = String(ev.type || '').toLowerCase();
     const detailLower = String(ev.detail || '').toLowerCase();
     const commentsLower = String(ev.comments || '').toLowerCase();
@@ -685,8 +703,8 @@ function parseEventsIntoScorersAndCards(eventsList = [], homeTeamId, awayTeamId,
         });
       }
     } else if (typeLower === 'subst') {
-      const playerIn = ev.assist?.name || playerName;
-      const playerOut = ev.assist?.name ? playerName : '';
+      const playerIn = assistName || playerName;
+      const playerOut = assistName ? playerName : '';
       substitutions[side].push({
         minute: clock,
         playerIn,
@@ -1024,11 +1042,12 @@ async function fetchCurrentSquad(season) {
       techStats: null
     };
     const num = Number(p.number || 0) || null;
+    const cleanName = fixPlayerName(p.name || 'Jugador');
 
     return {
       id,
-      name: p.name || 'Jugador',
-      shortName: p.name || 'Jugador',
+      name: cleanName,
+      shortName: cleanName,
       age: meta.age,
       height: meta.height || null,
       foot: meta.techStats?.foot || '',
@@ -1469,10 +1488,11 @@ async function computeVelezPayload(nowMs = Date.now()) {
           starters: velezLineup.startXI.slice(0, 11).map(entry => {
             const pl = entry.player || {};
             const posInfo = mapPosition('', pl.pos);
+            const cleanName = fixPlayerName(pl.name || 'Jugador');
             return {
               id: Number(pl.id || 0),
-              name: pl.name || 'Jugador',
-              shortName: pl.name || 'Jugador',
+              name: cleanName,
+              shortName: cleanName,
               number: Number(pl.number || 0) || '-',
               position: pl.pos || posInfo.group,
               posLabel: posInfo.posLabel,
