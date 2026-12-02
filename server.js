@@ -1218,8 +1218,8 @@ async function computeVelezPayload(nowMs = Date.now()) {
   const lastMatches = [...finishedMatches].reverse().slice(0, 5).map(ev => formatPastMatchApiFootball(ev, VELEZ_ID));
   const velezLast2 = lastMatches.slice(0, 2);
 
-  // Próximos 4 partidos de Vélez
-  const upcomingMatches = upcomingRaw.slice(0, 4).map(ev => {
+  // Próximos 5 partidos de Vélez
+  const upcomingMatches = upcomingRaw.slice(0, 5).map(ev => {
     const isHome = Number(ev.teams?.home?.id) === VELEZ_ID;
     const rivalTeam = isHome ? ev.teams?.away : ev.teams?.home;
     const d = new Date(ev.fixture?.date);
