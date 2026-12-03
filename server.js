@@ -324,6 +324,55 @@ async function apiFootballGet(path, params = {}) {
   }
 }
 
+async function apiFootballGetPaginated(path, params = {}, maxPages = 5) {
+  if (!API_KEY) {
+    throw new Error('Falta configurar API_FOOTBALL_KEY en Render');
+  }
+
+  const allItems = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages && page <= maxPages) {
+    const url = new URL(`${BASE_URL}${path}`);
+    Object.entries({ ...params, page }).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        url.searchParams.append(key, String(value));
+      }
+    });
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 9000);
+
+    try {
+      const res = await fetch(url.toString(), {
+        headers: { 'x-apisports-key': API_KEY },
+        signal: controller.signal
+      });
+
+      if (!res.ok) {
+        throw new Error(`API-Football HTTP ${res.status} en ${path} (pág. ${page})`);
+      }
+
+      const data = await res.json();
+      if (data.errors && Object.keys(data.errors).length > 0) {
+        throw new Error(`API-Football error: ${JSON.stringify(data.errors)}`);
+      }
+
+      if (Array.isArray(data.response)) {
+        allItems.push(...data.response);
+      }
+
+      totalPages = Number(data.paging?.total || 1);
+      page++;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return allItems;
+}
+
 async function fetchVelezAllCompetitionsFixtures(season) {
   const results = await Promise.allSettled(
     COMP_IDS.map(leagueId => apiFootballGet('/fixtures', { team: VELEZ_ID, league: leagueId, season }))
@@ -1006,7 +1055,7 @@ async function fetchCurrentSquad(season) {
   const metaById = new Map();
 
   try {
-    const playersResp = await apiFootballGet('/players', {
+    const playersResp = await apiFootballGetPaginated('/players', {
       team: VELEZ_ID,
       league: LIGA_ARG_ID,
       season
